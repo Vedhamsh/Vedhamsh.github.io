@@ -1,0 +1,131 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(uuid())
+  username  String   @unique
+  email     String   @unique
+  password  String
+  role      Role     @default(USER)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  submissions Submission[]
+  contestParticipations ContestParticipant[]
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+model Problem {
+  id          String   @id @default(uuid())
+  title       String
+  description String   @db.Text
+  difficulty  Difficulty
+  tags        Json
+  constraints String   @db.Text
+  hints       Json
+  editorial   String?  @db.Text
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  testCases   TestCase[]
+  submissions Submission[]
+  contests    ContestProblem[]
+}
+
+enum Difficulty {
+  EASY
+  MEDIUM
+  HARD
+}
+
+model TestCase {
+  id        String  @id @default(uuid())
+  input     String  @db.Text
+  output    String  @db.Text
+  isHidden  Boolean @default(true)
+  problemId String
+  problem   Problem @relation(fields: [problemId], references: [id], onDelete: Cascade)
+
+  @@index([problemId])
+}
+
+model Submission {
+  id             String   @id @default(uuid())
+  code           String   @db.Text
+  language       Language
+  status         SubmissionStatus
+  runtimeMs      Int?
+  memoryKb       Int?
+  userId         String
+  problemId      String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  problem        Problem  @relation(fields: [problemId], references: [id], onDelete: Cascade)
+  createdAt      DateTime @default(now())
+  
+  contestId      String?
+  contest        Contest? @relation(fields: [contestId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([problemId])
+  @@index([contestId])
+}
+
+enum Language {
+  CPP
+  PYTHON
+  JAVA
+  JAVASCRIPT
+}
+
+enum SubmissionStatus {
+  PENDING
+  ACCEPTED
+  WRONG_ANSWER
+  TIME_LIMIT_EXCEEDED
+  MEMORY_LIMIT_EXCEEDED
+  RUNTIME_ERROR
+  COMPILATION_ERROR
+}
+
+model Contest {
+  id          String   @id @default(uuid())
+  title       String
+  description String?
+  startTime   DateTime
+  endTime     DateTime
+  createdAt   DateTime @default(now())
+
+  problems    ContestProblem[]
+  participants ContestParticipant[]
+  submissions Submission[]
+}
+
+model ContestProblem {
+  contestId String
+  problemId String
+  contest   Contest @relation(fields: [contestId], references: [id], onDelete: Cascade)
+  problem   Problem @relation(fields: [problemId], references: [id], onDelete: Cascade)
+
+  @@id([contestId, problemId])
+}
+
+model ContestParticipant {
+  userId    String
+  contestId String
+  score     Int      @default(0)
+  penalty   Int      @default(0)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  contest   Contest  @relation(fields: [contestId], references: [id], onDelete: Cascade)
+
+  @@id([userId, contestId])
+}
